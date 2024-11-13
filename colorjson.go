@@ -31,6 +31,7 @@ type Formatter struct {
 	StringMaxLength int
 	Indent          int
 	DisabledColor   bool
+	ForceColor      bool
 	RawStrings      bool
 }
 
@@ -43,6 +44,7 @@ func NewFormatter() *Formatter {
 		NullColor:       color.New(color.FgMagenta),
 		StringMaxLength: 0,
 		DisabledColor:   false,
+		ForceColor:      false,
 		Indent:          0,
 		RawStrings:      false,
 	}
@@ -52,6 +54,12 @@ func (f *Formatter) sprintfColor(c *color.Color, format string, args ...interfac
 	if f.DisabledColor || c == nil {
 		return fmt.Sprintf(format, args...)
 	}
+
+	if f.ForceColor {
+		// Force color output only when ForceColor is true
+		c.EnableColor()
+	}
+
 	return c.SprintfFunc()(format, args...)
 }
 
@@ -59,6 +67,12 @@ func (f *Formatter) sprintColor(c *color.Color, s string) string {
 	if f.DisabledColor || c == nil {
 		return fmt.Sprint(s)
 	}
+
+	if f.ForceColor {
+		// Force color output only when ForceColor is true
+		c.EnableColor()
+	}
+
 	return c.SprintFunc()(s)
 }
 
