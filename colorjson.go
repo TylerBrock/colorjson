@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -76,16 +77,18 @@ func (f *Formatter) writeObjSep(buf *bytes.Buffer) {
 
 func (f *Formatter) Marshal(jsonObj interface{}) ([]byte, error) {
 	buffer := bytes.Buffer{}
-	f.marshalValue(jsonObj, &buffer, initialDepth)
+	if err := f.marshalValue(jsonObj, &buffer, initialDepth); err != nil {
+		return nil, err
+	}
 	return buffer.Bytes(), nil
 }
 
-func (f *Formatter) marshalMap(m map[string]interface{}, buf *bytes.Buffer, depth int) {
+func (f *Formatter) marshalMap(m map[string]interface{}, buf *bytes.Buffer, depth int) error {
 	remaining := len(m)
 
 	if remaining == 0 {
 		buf.WriteString(emptyMap)
-		return
+		return nil
 	}
 
 	keys := make([]string, 0)
@@ -101,7 +104,9 @@ func (f *Formatter) marshalMap(m map[string]interface{}, buf *bytes.Buffer, dept
 	for _, key := range keys {
 		f.writeIndent(buf, depth+1)
 		buf.WriteString(f.KeyColor.Sprintf("\"%s\": ", key))
-		f.marshalValue(m[key], buf, depth+1)
+		if err := f.marshalValue(m[key], buf, depth+1); err != nil {
+			return err
+		}
 		remaining--
 		if remaining != 0 {
 			buf.WriteString(valueSep)
@@ -110,12 +115,13 @@ func (f *Formatter) marshalMap(m map[string]interface{}, buf *bytes.Buffer, dept
 	}
 	f.writeIndent(buf, depth)
 	buf.WriteString(endMap)
+	return nil
 }
 
-func (f *Formatter) marshalArray(a []interface{}, buf *bytes.Buffer, depth int) {
+func (f *Formatter) marshalArray(a []interface{}, buf *bytes.Buffer, depth int) error {
 	if len(a) == 0 {
 		buf.WriteString(emptyArray)
-		return
+		return nil
 	}
 
 	buf.WriteString(startArray)
@@ -123,7 +129,9 @@ func (f *Formatter) marshalArray(a []interface{}, buf *bytes.Buffer, depth int) 
 
 	for i, v := range a {
 		f.writeIndent(buf, depth+1)
-		f.marshalValue(v, buf, depth+1)
+		if err := f.marshalValue(v, buf, depth+1); err != nil {
+			return err
+		}
 		if i < len(a)-1 {
 			buf.WriteString(valueSep)
 		}
@@ -131,14 +139,15 @@ func (f *Formatter) marshalArray(a []interface{}, buf *bytes.Buffer, depth int) 
 	}
 	f.writeIndent(buf, depth)
 	buf.WriteString(endArray)
+	return nil
 }
 
-func (f *Formatter) marshalValue(val interface{}, buf *bytes.Buffer, depth int) {
+func (f *Formatter) marshalValue(val interface{}, buf *bytes.Buffer, depth int) error {
 	switch v := val.(type) {
 	case map[string]interface{}:
-		f.marshalMap(v, buf, depth)
+		return f.marshalMap(v, buf, depth)
 	case []interface{}:
-		f.marshalArray(v, buf, depth)
+		return f.marshalArray(v, buf, depth)
 	case string:
 		f.marshalString(v, buf)
 	case float64:
@@ -149,7 +158,10 @@ func (f *Formatter) marshalValue(val interface{}, buf *bytes.Buffer, depth int) 
 		buf.WriteString(f.sprintColor(f.NullColor, null))
 	case json.Number:
 		buf.WriteString(f.sprintColor(f.NumberColor, v.String()))
+	default:
+		return &json.UnsupportedTypeError{Type: reflect.TypeOf(val)}
 	}
+	return nil
 }
 
 func (f *Formatter) marshalString(str string, buf *bytes.Buffer) {
